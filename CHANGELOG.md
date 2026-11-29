@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.3
+
+- Fixed world map arrow positioning desync and scale scaling when zooming in/out during combat with OpenMap active.
+- Fixed animation jitter during OpenMap combat zoom and pan by syncing with `OwnViewPlace`.
+- Fixed player arrow layering to render consistently above group member pins and rings both in combat and out of combat with OpenMap.
+
 ## 2.1.2
 
 - lua file was accidentally excluded in last zip

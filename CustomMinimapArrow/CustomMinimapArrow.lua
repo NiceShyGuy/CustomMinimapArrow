@@ -177,7 +177,34 @@ local function UpdateWorldMapArrow()
         return
     end
 
-    local canvas = (WorldMapFrame.GetCanvas and WorldMapFrame:GetCanvas())
+    -- Detect OpenMap stitched mode & combat canvas
+    local isOpenMap = false
+    local pinRoot = nil
+    local omCanvas, omScale = nil, nil
+    if _G.OpenMap and OpenMap.MapStitch and OpenMap.MapStitch.Roots then
+        local _, pr = OpenMap.MapStitch.Roots()
+        if pr and pr:IsVisible() then
+            pinRoot = pr
+            isOpenMap = true
+            local wmMod = (OpenMap.GetModule and OpenMap:GetModule("worldmap")) or (OpenMap.modules and OpenMap.modules.worldmap)
+            if wmMod then
+                if wmMod.OwnCanvas then
+                    omCanvas, omScale = wmMod.OwnCanvas()
+                end
+                if wmMod.OwnViewPlace and not wmMod._cmaHooked then
+                    wmMod._cmaHooked = true
+                    hooksecurefunc(wmMod, "OwnViewPlace", function()
+                        if WorldMapArrowFrame:IsShown() then
+                            UpdateWorldMapArrow()
+                        end
+                    end)
+                end
+            end
+        end
+    end
+
+    local canvas = omCanvas
+        or (WorldMapFrame.GetCanvas and WorldMapFrame:GetCanvas())
         or (WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child)
         or _G.WorldMapDetailFrame
         or _G.WorldMapButton
@@ -197,32 +224,35 @@ local function UpdateWorldMapArrow()
         return
     end
 
-    -- Detect OpenMap stitched mode
-    local isOpenMap = false
-    local pinRoot = nil
-    if _G.OpenMap and OpenMap.MapStitch and OpenMap.MapStitch.Roots then
-        local _, pr = OpenMap.MapStitch.Roots()
-        if pr and pr:IsVisible() then
-            pinRoot = pr
-            isOpenMap = true
-        end
-    end
-
     -- Parent directly to pinRoot when OpenMap is active so we share its rendering pass and sit over its pins
     local targetParent = (isOpenMap and pinRoot) or canvas
     if self:GetParent() ~= targetParent then
         self:SetParent(targetParent)
     end
 
+    -- DO NOT MODIFY THIS STRATA LOGIC unless specifically requested by user.
+    -- Required for regular world map with Questie active (MEDIUM strata) and OpenMap active (pinRoot strata).
     -- Strata & frame level:
-    -- OpenMap: pinRoot strata (MEDIUM) + 9990 level renders strictly over flight wyverns and all pin sets
-    -- Regular map: HIGH strata + 9990 level renders strictly over Questie icons (MEDIUM)
+    -- OpenMap: pinRoot strata (MEDIUM) + 9990 level renders strictly over flight wyverns, all pin sets, and group pins
+    -- Regular map: HIGH strata + 9990 level renders strictly over Questie icons (MEDIUM) and native group pins (9500)
     local targetStrata = (isOpenMap and (pinRoot:GetFrameStrata() or "MEDIUM")) or "HIGH"
     if self:GetFrameStrata() ~= targetStrata then
         self:SetFrameStrata(targetStrata)
     end
     if self:GetFrameLevel() ~= 9990 then
         self:SetFrameLevel(9990)
+    end
+
+    -- In OpenMap combat view, ensure combat group dots and rings render under our arrow
+    if omCanvas and omCanvas.GetChildren then
+        local pLevel = (pinRoot and pinRoot.GetFrameLevel and pinRoot:GetFrameLevel()) or 9200
+        for _, child in ipairs({ omCanvas:GetChildren() }) do
+            if child.IsObjectType and child:IsObjectType("UnitPositionFrame") then
+                if child:GetFrameLevel() >= pLevel then
+                    child:SetFrameLevel(math.max(1, pLevel - 2))
+                end
+            end
+        end
     end
 
     -- Get mapID of currently viewed map area
@@ -273,7 +303,7 @@ local function UpdateWorldMapArrow()
         OpenMap.MapStitch.SetPlayerHidden(true)
     end
 
-    local canvasScale = (WorldMapFrame.GetCanvasScale and WorldMapFrame:GetCanvasScale()) or (canvas.GetScale and canvas:GetScale()) or 1
+    local canvasScale = omScale or (WorldMapFrame.GetCanvasScale and WorldMapFrame:GetCanvasScale()) or (canvas.GetScale and canvas:GetScale()) or 1
     if not canvasScale or canvasScale <= 0 then canvasScale = 1 end
 
     local wmScale = CustomMinimapArrowDB.worldMapScale or 1
@@ -281,7 +311,7 @@ local function UpdateWorldMapArrow()
 
     self:ClearAllPoints()
     if isOpenMap then
-        -- Parented to pinRoot (unscaled view): multiply offsets by canvasScale, size unscaled
+        -- Parented to pinRoot (unscaled view): multiply offsets by canvasScale, size is unscaled
         local sz = ARROW_BASE_SIZE * arrowScale
         self:SetSize(sz, sz)
         self:SetPoint("CENTER", canvas, "TOPLEFT", px * mapWidth * canvasScale, -py * mapHeight * canvasScale)
@@ -339,6 +369,22 @@ if WorldMapFrame then
         end)
     end
 end
+
+-- Hook OpenMap combat view placement to update scale immediately
+local function HookOpenMap()
+    if _G.OpenMap and OpenMap.GetModule then
+        local wmMod = (OpenMap.GetModule and OpenMap:GetModule("worldmap")) or (OpenMap.modules and OpenMap.modules.worldmap)
+        if wmMod and wmMod.OwnViewPlace and not wmMod._cmaHooked then
+            wmMod._cmaHooked = true
+            hooksecurefunc(wmMod, "OwnViewPlace", function()
+                if WorldMapArrowFrame:IsShown() then
+                    UpdateWorldMapArrow()
+                end
+            end)
+        end
+    end
+end
+HookOpenMap()
 
 WorldMapArrowFrame:SetScript("OnHide", function(self)
     ShowDefaultPlayerArrow()
