@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.4
+
+- Fixed oversized or overlapping text in the config panel when global font objects or text sizes are overridden by other addons or client settings.
+
 ## 2.1.3
 
 - Fixed world map arrow positioning desync and scale scaling when zooming in/out during combat with OpenMap active.
