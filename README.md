@@ -25,7 +25,7 @@ Take full control of your minimap arrow! Stylish designs, custom vector dial & n
 - Custom Arrow Styles – Choose stylized designs, high-visibility colors, and Okabe-Ito palette colorblind-safe arrows.
 - WoW: Forever Overlay Compatibility – WoW: Forever does not allow addons hide native minimap marker, so custom arrows drawn over it. Drip, Sword, and Dagger designs adjusted to cover native marker.
 - Facing Display – Movable compass-style frame shows exact facing direction in degrees, its own scale and reset option.
-- World Map Support – Custom `WorldMapArrowFrame` renders above all other UI elements, Questie pins, and OpenMap addon pins. independent world map scale slider. Automatically hides the default Blizzard player arrow. Enabled by default.
+- World Map Support – Custom `WorldMapArrowFrame` renders above all other UI elements, Questie pins, and OpenMap addon pins. Full OpenMap stitched map support in and out of combat with smooth zoom synchronization. independent world map scale slider. Automatically hides the default Blizzard player arrow. Enabled by default.
 - Configuration Panel – Open /cma. Intuitive layout gives direct control over arrow style, world map toggle & scale, facing text, dial scale, dial/needle visibility, tick length & thickness, needle length & thickness, and live color swatches. Supports both modern and classic color pickers.
 
 ## Installation
