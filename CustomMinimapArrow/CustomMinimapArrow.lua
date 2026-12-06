@@ -47,6 +47,24 @@ local function SafeSetPlayerTexture(texture)
     end
 end
 
+-- Blizzard's UI text size setting ("Large Fonts" / 11.2.0+) is the userFontScale
+-- CVar, applied by TextSizeManager. Read it so panel geometry and font heights
+-- grow with the user's choice; older clients fall back to 1 (unchanged layout).
+local function GetClientFontScale()
+    local scale
+    if TextSizeManager and TextSizeManager.GetScale then
+        local ok, value = pcall(TextSizeManager.GetScale, TextSizeManager)
+        if ok then scale = value end
+    end
+    if type(scale) ~= "number" then
+        scale = tonumber(GetCVar and GetCVar("userFontScale"))
+    end
+    if type(scale) ~= "number" or scale ~= scale or scale <= 0 then
+        scale = 1
+    end
+    return math.max(0.8, math.min(scale, 2))
+end
+
 -- Slash command to open the configuration panel
 SLASH_CUSTOMMINIMAPARROW1 = "/cma"
 SlashCmdList["CUSTOMMINIMAPARROW"] = function(msg)
@@ -470,12 +488,13 @@ end)
 
 FacingFrame.text = FacingFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 FacingFrame.text:SetPoint("CENTER")
-FacingFrame.text:SetFont("Fonts\\FRIZQT__.TTF", 10, "OUTLINE")
+local clientFontScale = GetClientFontScale()
+FacingFrame.text:SetFont("Fonts\\FRIZQT__.TTF", 10 * clientFontScale, "OUTLINE")
 FacingFrame.text:SetTextColor(1, 1, 1)
 FacingFrame.text:SetText("0.0")
 FacingFrame.background = FacingFrame:CreateTexture(nil, "BACKGROUND")
 FacingFrame.background:SetTexture("Interface\\AddOns\\CustomMinimapArrow\\UI\\Background")
-FacingFrame.background:SetSize(45, 15)
+FacingFrame.background:SetSize(45 * clientFontScale, 15 * clientFontScale)
 FacingFrame.background:SetPoint("CENTER")
 FacingFrame:SetScript("OnUpdate", function(self, elapsed)
     UpdateFacingText()
@@ -727,15 +746,41 @@ function UpdateFacingText()
 end
 
 -- Configuration Panel
+local PANEL_WIDTH, PANEL_HEIGHT = 432, 386
 ConfigPanel = {}
+
+-- 1 = classic layout. Blizzard's larger UI text setting raises this so the panel
+-- grows around the text instead of clipping it.
+function ConfigPanel:GetClientScale()
+    local scale = GetClientFontScale()
+    if UIParent and UIParent.GetWidth then
+        local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+        if width and height and width > 0 and height > 0 then
+            scale = math.min(scale, (width * 0.94) / PANEL_WIDTH, (height * 0.94) / PANEL_HEIGHT)
+        end
+    end
+    return math.max(0.7, scale)
+end
+
+-- Layout is built at BuiltScale; afterwards the frame scale carries any change,
+-- so text, art and hit boxes all resize together without rebuilding.
+function ConfigPanel:ApplyClientScale()
+    if not self.Panel or not self.BuiltScale then return end
+    self.Panel:SetScale(self:GetClientScale() / self.BuiltScale)
+end
+
 function ConfigPanel:Create()
+    local S = self:GetClientScale()
+    self.BuiltScale = S
+    local function P(value) return value * S end
+
     -- Create the panel
     ---@class ConfigPanel : Frame
     self.Panel = CreateFrame("Frame", "CustomMinimapArrowConfigPanel", UIParent, "BasicFrameTemplateWithInset")
     table.insert(UISpecialFrames, self.Panel:GetName())
     self.Panel:SetFrameStrata("FULLSCREEN_DIALOG")
     self.Panel:SetFrameLevel(9999)
-    self.Panel:SetSize(432, 386)
+    self.Panel:SetSize(P(PANEL_WIDTH), P(PANEL_HEIGHT))
     self.Panel:SetPoint("CENTER")
     self.Panel:SetMovable(true)
     self.Panel:EnableMouse(true)
@@ -743,7 +788,7 @@ function ConfigPanel:Create()
     self.Panel:SetScript("OnDragStart", self.Panel.StartMoving)
     self.Panel:SetScript("OnDragStop", self.Panel.StopMovingOrSizing)
     self.Panel.TitleText:SetText("Custom Minimap Arrow")
-    self.Panel.TitleText:SetFont("Fonts\\FRIZQT__.TTF", 12)
+    self.Panel.TitleText:SetFont("Fonts\\FRIZQT__.TTF", P(12))
     self.Panel:Hide()
 
     -- Check and initialize missing database variables
@@ -776,12 +821,12 @@ function ConfigPanel:Create()
         slider:SetMinMaxValues(minVal, maxVal)
         slider:SetValueStep(stepVal)
         slider:SetValue(value)
-        slider:SetWidth(180)
+        slider:SetWidth(P(180))
         
         local nameStr = slider:GetName()
-        _G[nameStr .. "Low"]:SetFont("Fonts\\FRIZQT__.TTF", 10)
-        _G[nameStr .. "High"]:SetFont("Fonts\\FRIZQT__.TTF", 10)
-        _G[nameStr .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", 12)
+        _G[nameStr .. "Low"]:SetFont("Fonts\\FRIZQT__.TTF", P(10))
+        _G[nameStr .. "High"]:SetFont("Fonts\\FRIZQT__.TTF", P(10))
+        _G[nameStr .. "Text"]:SetFont("Fonts\\FRIZQT__.TTF", P(12))
         _G[nameStr .. "Low"]:SetText(FormatSliderValue(minVal))
         _G[nameStr .. "High"]:SetText(FormatSliderValue(maxVal))
         _G[nameStr .. "Text"]:SetText(title .. ": " .. FormatSliderValue(value))
@@ -799,12 +844,12 @@ function ConfigPanel:Create()
 
     -- Left Column: Select Arrow Style Label & Dropdown
     local ArrowLabel = self.Panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    ArrowLabel:SetFont("Fonts\\FRIZQT__.TTF", 12)
-    ArrowLabel:SetPoint("LEFT", self.Panel, "TOPLEFT", 24, -40)
+    ArrowLabel:SetFont("Fonts\\FRIZQT__.TTF", P(12))
+    ArrowLabel:SetPoint("LEFT", self.Panel, "TOPLEFT", P(24), P(-40))
     ArrowLabel:SetText("Select Arrow Style:")
 
     local ArrowDropdown = CreateFrame("Frame", "CustomMinimapArrowDropdown", self.Panel, "UIDropDownMenuTemplate")
-    ArrowDropdown:SetPoint("LEFT", self.Panel, "TOPLEFT", 9, -74)
+    ArrowDropdown:SetPoint("LEFT", self.Panel, "TOPLEFT", P(9), P(-74))
 
     local arrows = {
         "Default", "Default Black",
@@ -849,14 +894,14 @@ function ConfigPanel:Create()
     end
 
     UIDropDownMenu_Initialize(ArrowDropdown, function() end)
-    UIDropDownMenu_SetWidth(ArrowDropdown, 165)
-    UIDropDownMenu_SetButtonWidth(ArrowDropdown, 145)
+    UIDropDownMenu_SetWidth(ArrowDropdown, P(165))
+    UIDropDownMenu_SetButtonWidth(ArrowDropdown, P(145))
     UIDropDownMenu_JustifyText(ArrowDropdown, "LEFT")
 
     local columnCount = 3
-    local columnWidth = 220
-    local rowHeight = 21
-    local padding = 8
+    local columnWidth = P(220)
+    local rowHeight = P(21)
+    local padding = P(8)
     local rowsPerColumn = math.ceil(#arrows / columnCount)
 
     arrowMenuDismiss = CreateFrame("Button", nil, UIParent)
@@ -878,8 +923,8 @@ function ConfigPanel:Create()
         bgFile = "Interface\\Buttons\\WHITE8X8",
         edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
         tile = false,
-        edgeSize = 12,
-        insets = { left = 4, right = 4, top = 4, bottom = 4 }
+        edgeSize = P(12),
+        insets = { left = P(4), right = P(4), top = P(4), bottom = P(4) }
     })
     arrowMenu:SetBackdropColor(0.04, 0.04, 0.04, 0.98)
     arrowMenu:SetBackdropBorderColor(0.75, 0.58, 0.25, 1)
@@ -915,19 +960,19 @@ function ConfigPanel:Create()
 
         button.check = button:CreateTexture(nil, "ARTWORK")
         button.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-        button.check:SetSize(12, 12)
-        button.check:SetPoint("LEFT", button, "LEFT", 4, 0)
+        button.check:SetSize(P(12), P(12))
+        button.check:SetPoint("LEFT", button, "LEFT", P(4), 0)
 
         button.label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        button.label:SetPoint("LEFT", button, "LEFT", 20, 0)
-        button.label:SetPoint("RIGHT", button, "RIGHT", -28, 0)
+        button.label:SetPoint("LEFT", button, "LEFT", P(20), 0)
+        button.label:SetPoint("RIGHT", button, "RIGHT", P(-28), 0)
         button.label:SetJustifyH("LEFT")
         button.label:SetText(arrowValue)
 
         local icon = button:CreateTexture(nil, "ARTWORK")
         icon:SetTexture(ArrowDirectory .. arrowValue)
-        icon:SetSize(20, 20)
-        icon:SetPoint("RIGHT", button, "RIGHT", -5, 0)
+        icon:SetSize(P(20), P(20))
+        icon:SetPoint("RIGHT", button, "RIGHT", P(-5), 0)
         icon:SetRotation(math.rad(30))
 
         button:SetScript("OnClick", function()
@@ -948,7 +993,7 @@ function ConfigPanel:Create()
             arrowMenuDismiss:Hide()
         else
             arrowMenu:ClearAllPoints()
-            arrowMenu:SetPoint("TOPLEFT", ArrowDropdown, "BOTTOMLEFT", -5, 0)
+            arrowMenu:SetPoint("TOPLEFT", ArrowDropdown, "BOTTOMLEFT", P(-5), 0)
             arrowMenuDismiss:Show()
             arrowMenu:Show()
             arrowMenu:Raise()
@@ -959,14 +1004,24 @@ function ConfigPanel:Create()
         arrowMenu:Hide()
         arrowMenuDismiss:Hide()
     end)
-    self.Panel:SetScript("OnShow", UpdateArrowDropdownText)
+    self.Panel:SetScript("OnShow", function()
+        ConfigPanel:ApplyClientScale()
+        UpdateArrowDropdownText()
+    end)
+
+    -- Blizzard's text size setting can change while the panel exists; follow it.
+    if CVarCallbackRegistry and CVarCallbackRegistry.RegisterCallback then
+        CVarCallbackRegistry:RegisterCallback("userFontScale", function()
+            ConfigPanel:ApplyClientScale()
+        end, "CustomMinimapArrow")
+    end
 
     -- Right Column: Show on World Map Checkbox
     local ShowWorldMapCheckbox = CreateFrame("CheckButton", "CustomMinimapArrowShowWorldMapCheckbox", self.Panel, "UICheckButtonTemplate")
-    ShowWorldMapCheckbox:SetPoint("LEFT", self.Panel, "TOPLEFT", 228, -40)
+    ShowWorldMapCheckbox:SetPoint("LEFT", self.Panel, "TOPLEFT", P(228), P(-40))
     ShowWorldMapCheckbox.text = ShowWorldMapCheckbox:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    ShowWorldMapCheckbox.text:SetFont("Fonts\\FRIZQT__.TTF", 12)
-    ShowWorldMapCheckbox.text:SetPoint("LEFT", ShowWorldMapCheckbox, "RIGHT", 8, 0)
+    ShowWorldMapCheckbox.text:SetFont("Fonts\\FRIZQT__.TTF", P(12))
+    ShowWorldMapCheckbox.text:SetPoint("LEFT", ShowWorldMapCheckbox, "RIGHT", P(8), 0)
     ShowWorldMapCheckbox.text:SetText("Show on World Map")
     ShowWorldMapCheckbox:SetChecked(CustomMinimapArrowDB.showWorldMap)
     ShowWorldMapCheckbox:SetScript("OnClick", function(self)
@@ -980,10 +1035,10 @@ function ConfigPanel:Create()
 
     -- Right Column: Show Facing Display Checkbox (below Show on World Map, aligned vertically with the dropdown menu)
     local ShowFacingCheckbox = CreateFrame("CheckButton", "CustomMinimapArrowShowFacingCheckbox", self.Panel, "UICheckButtonTemplate")
-    ShowFacingCheckbox:SetPoint("LEFT", self.Panel, "TOPLEFT", 228, -74)
+    ShowFacingCheckbox:SetPoint("LEFT", self.Panel, "TOPLEFT", P(228), P(-74))
     ShowFacingCheckbox.text = ShowFacingCheckbox:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    ShowFacingCheckbox.text:SetFont("Fonts\\FRIZQT__.TTF", 12)
-    ShowFacingCheckbox.text:SetPoint("LEFT", ShowFacingCheckbox, "RIGHT", 8, 0)
+    ShowFacingCheckbox.text:SetFont("Fonts\\FRIZQT__.TTF", P(12))
+    ShowFacingCheckbox.text:SetPoint("LEFT", ShowFacingCheckbox, "RIGHT", P(8), 0)
     ShowFacingCheckbox.text:SetText("Show Facing Display")
     ShowFacingCheckbox:SetChecked(CustomMinimapArrowDB.showFacing)
     ShowFacingCheckbox:SetScript("OnClick", function(self)
@@ -1003,13 +1058,13 @@ function ConfigPanel:Create()
         CustomMinimapArrowDB.scaleFactor = val
         UpdateArrowTexture(ArrowDirectory .. CustomMinimapArrowDB.lastArrow)
     end)
-    ScaleSlider:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", 24, -114)
+    ScaleSlider:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", P(24), P(-114))
 
     -- Right Column: World Map Arrow Scale Slider
     local WorldMapScaleSlider = CreateSliderHelper("CustomMinimapArrowWorldMapScaleSlider", "World Map Arrow Scale", 0.25, 2.0, 0.05, CustomMinimapArrowDB.worldMapScale, function(val)
         CustomMinimapArrowDB.worldMapScale = val
     end)
-    WorldMapScaleSlider:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", 228, -114)
+    WorldMapScaleSlider:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", P(228), P(-114))
 
 
     -- ROW 3: Dial Scale (Left) and Facing Text Scale (Right)
@@ -1019,24 +1074,24 @@ function ConfigPanel:Create()
         CustomMinimapArrowDB.dialScale = val
         ApplyDialScale()
     end)
-    DialScaleSlider:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", 24, -156)
+    DialScaleSlider:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", P(24), P(-156))
 
     -- Right Column: Facing Text Scale Slider
     local FacingScaleSlider = CreateSliderHelper("CustomMinimapArrowFacingScaleSlider", "Facing Text Scale", 0.5, 2.0, 0.1, CustomMinimapArrowDB.facingScale, function(val)
         CustomMinimapArrowDB.facingScale = val
         FacingFrame:SetScale(val)
     end)
-    FacingScaleSlider:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", 228, -156)
+    FacingScaleSlider:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", P(228), P(-156))
 
 
     -- ROW 4: Show Dial Checkbox (Left) and Show Needle Checkbox (Right)
 
     -- Left Column: Show Dial Checkbox
     local ShowDialCheckbox = CreateFrame("CheckButton", "CustomMinimapArrowShowDialCheckbox", self.Panel, "UICheckButtonTemplate")
-    ShowDialCheckbox:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", 24, -192)
+    ShowDialCheckbox:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", P(24), P(-192))
     ShowDialCheckbox.text = ShowDialCheckbox:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    ShowDialCheckbox.text:SetFont("Fonts\\FRIZQT__.TTF", 12)
-    ShowDialCheckbox.text:SetPoint("LEFT", ShowDialCheckbox, "RIGHT", 8, 0)
+    ShowDialCheckbox.text:SetFont("Fonts\\FRIZQT__.TTF", P(12))
+    ShowDialCheckbox.text:SetPoint("LEFT", ShowDialCheckbox, "RIGHT", P(8), 0)
     ShowDialCheckbox.text:SetText("Show Dial")
     ShowDialCheckbox:SetChecked(CustomMinimapArrowDB.showDial)
     ShowDialCheckbox:SetScript("OnClick", function(self)
@@ -1052,10 +1107,10 @@ function ConfigPanel:Create()
 
     -- Right Column: Show Needle Checkbox
     local ShowNeedleCheckbox = CreateFrame("CheckButton", "CustomMinimapArrowShowNeedleCheckbox", self.Panel, "UICheckButtonTemplate")
-    ShowNeedleCheckbox:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", 228, -192)
+    ShowNeedleCheckbox:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", P(228), P(-192))
     ShowNeedleCheckbox.text = ShowNeedleCheckbox:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    ShowNeedleCheckbox.text:SetFont("Fonts\\FRIZQT__.TTF", 12)
-    ShowNeedleCheckbox.text:SetPoint("LEFT", ShowNeedleCheckbox, "RIGHT", 8, 0)
+    ShowNeedleCheckbox.text:SetFont("Fonts\\FRIZQT__.TTF", P(12))
+    ShowNeedleCheckbox.text:SetPoint("LEFT", ShowNeedleCheckbox, "RIGHT", P(8), 0)
     ShowNeedleCheckbox.text:SetText("Show Needle")
     ShowNeedleCheckbox:SetChecked(CustomMinimapArrowDB.showNeedle)
     ShowNeedleCheckbox:SetScript("OnClick", function(self)
@@ -1077,14 +1132,14 @@ function ConfigPanel:Create()
         CustomMinimapArrowDB.dialLength = val
         if CustomMinimapArrowDB.showDial then RedrawDial() end
     end)
-    DialLengthSlider:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", 24, -240)
+    DialLengthSlider:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", P(24), P(-240))
 
     -- Right Column: Needle Length Slider
     local NeedleLengthSlider = CreateSliderHelper("CustomMinimapArrowNeedleLengthSlider", "Needle Length", 2, 50, 1, CustomMinimapArrowDB.needleLength, function(val)
         CustomMinimapArrowDB.needleLength = val
         if CustomMinimapArrowDB.showNeedle then RedrawNeedle() end
     end)
-    NeedleLengthSlider:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", 228, -240)
+    NeedleLengthSlider:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", P(228), P(-240))
 
 
     -- ROW 6: Dial Thickness (Left) and Needle Thickness (Right)
@@ -1094,33 +1149,33 @@ function ConfigPanel:Create()
         CustomMinimapArrowDB.dialThickness = val
         if CustomMinimapArrowDB.showDial then RedrawDial() end
     end)
-    DialThicknessSlider:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", 24, -282)
+    DialThicknessSlider:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", P(24), P(-282))
 
     -- Right Column: Needle Thickness Slider
     local NeedleThicknessSlider = CreateSliderHelper("CustomMinimapArrowNeedleThicknessSlider", "Needle Thickness", 0.5, 5.0, 0.1, CustomMinimapArrowDB.needleThickness, function(val)
         CustomMinimapArrowDB.needleThickness = val
         if CustomMinimapArrowDB.showNeedle then RedrawNeedle() end
     end)
-    NeedleThicknessSlider:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", 228, -282)
+    NeedleThicknessSlider:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", P(228), P(-282))
 
 
     -- ROW 7: Dial Color (Left) and Needle Color (Right)
 
     -- Left Column: Dial Color
     local DialColorBorder = CreateFrame("Frame", nil, self.Panel)
-    DialColorBorder:SetSize(22, 22)
-    DialColorBorder:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", 24, -324)
+    DialColorBorder:SetSize(P(22), P(22))
+    DialColorBorder:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", P(24), P(-324))
     local dialBorderTex = DialColorBorder:CreateTexture(nil, "BACKGROUND")
     dialBorderTex:SetAllPoints()
     dialBorderTex:SetColorTexture(0.6, 0.6, 0.6, 1)
 
     local DialColorLabel = self.Panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    DialColorLabel:SetFont("Fonts\\FRIZQT__.TTF", 12)
-    DialColorLabel:SetPoint("LEFT", DialColorBorder, "RIGHT", 10, 0)
+    DialColorLabel:SetFont("Fonts\\FRIZQT__.TTF", P(12))
+    DialColorLabel:SetPoint("LEFT", DialColorBorder, "RIGHT", P(10), 0)
     DialColorLabel:SetText("Dial Color")
 
     local DialColorButton = CreateFrame("Button", nil, DialColorBorder)
-    DialColorButton:SetSize(18, 18)
+    DialColorButton:SetSize(P(18), P(18))
     DialColorButton:SetPoint("CENTER", DialColorBorder, "CENTER", 0, 0)
     DialColorButton:SetNormalTexture("Interface\\ChatFrame\\ChatFrameColorSwatch")
     local dialSwatch = DialColorButton:GetNormalTexture()
@@ -1137,19 +1192,19 @@ function ConfigPanel:Create()
 
     -- Right Column: Needle Color
     local NeedleColorBorder = CreateFrame("Frame", nil, self.Panel)
-    NeedleColorBorder:SetSize(22, 22)
-    NeedleColorBorder:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", 228, -324)
+    NeedleColorBorder:SetSize(P(22), P(22))
+    NeedleColorBorder:SetPoint("TOPLEFT", self.Panel, "TOPLEFT", P(228), P(-324))
     local needleBorderTex = NeedleColorBorder:CreateTexture(nil, "BACKGROUND")
     needleBorderTex:SetAllPoints()
     needleBorderTex:SetColorTexture(0.6, 0.6, 0.6, 1)
 
     local NeedleColorLabel = self.Panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    NeedleColorLabel:SetFont("Fonts\\FRIZQT__.TTF", 12)
-    NeedleColorLabel:SetPoint("LEFT", NeedleColorBorder, "RIGHT", 10, 0)
+    NeedleColorLabel:SetFont("Fonts\\FRIZQT__.TTF", P(12))
+    NeedleColorLabel:SetPoint("LEFT", NeedleColorBorder, "RIGHT", P(10), 0)
     NeedleColorLabel:SetText("Needle Color")
 
     local NeedleColorButton = CreateFrame("Button", nil, NeedleColorBorder)
-    NeedleColorButton:SetSize(18, 18)
+    NeedleColorButton:SetSize(P(18), P(18))
     NeedleColorButton:SetPoint("CENTER", NeedleColorBorder, "CENTER", 0, 0)
     NeedleColorButton:SetNormalTexture("Interface\\ChatFrame\\ChatFrameColorSwatch")
     local needleSwatch = NeedleColorButton:GetNormalTexture()
@@ -1169,8 +1224,8 @@ function ConfigPanel:Create()
 
     -- Global Reset Button next to ArrowLabel
     local ResetButton = CreateFrame("Button", nil, self.Panel, "UIPanelButtonTemplate")
-    ResetButton:SetSize(60, 18)
-    ResetButton:SetPoint("LEFT", ArrowLabel, "RIGHT", 10, 0)
+    ResetButton:SetSize(P(60), P(18))
+    ResetButton:SetPoint("LEFT", ArrowLabel, "RIGHT", P(10), 0)
     ResetButton:SetText("Reset")
     ResetButton:SetScript("OnClick", function()
         CustomMinimapArrowDB.lastArrow = "Teardrop Green"
@@ -1236,8 +1291,8 @@ function ConfigPanel:Create()
 
     -- Close button
     local CloseButton = CreateFrame("Button", nil, self.Panel, "UIPanelButtonTemplate")
-    CloseButton:SetSize(80, 22)
-    CloseButton:SetPoint("BOTTOMRIGHT", self.Panel, "BOTTOMRIGHT", -24, 14)
+    CloseButton:SetSize(P(80), P(22))
+    CloseButton:SetPoint("BOTTOMRIGHT", self.Panel, "BOTTOMRIGHT", P(-24), P(14))
     CloseButton:SetText("Close")
     CloseButton:SetScript("OnClick", function()
         self.Panel:Hide()

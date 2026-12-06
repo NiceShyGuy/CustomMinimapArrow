@@ -9,7 +9,7 @@
 ## Title: Custom Minimap Arrow
 ## Notes: Replaces the default minimap and worldmap arrow.
 ## Author: NiceShyGuy
-## Version: 2.1.4
+## Version: 2.1.5
 ## DefaultState: Enabled
 ## SavedVariables: CustomMinimapArrowDB
 ## OptionalDeps: OpenMap

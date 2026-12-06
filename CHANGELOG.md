@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.5
+
+- Config panel now reads the client UI text size setting (`userFontScale`, Blizzard's "Large Fonts" option) and scales the whole panel - text, sliders, buttons and spacing - so nothing overlaps or clips at any text size.
+- Switches to the new size while the panel is open, and keeps the panel inside the screen on small resolutions.
+- The facing display text and its background follow the same setting.
+
 ## 2.1.4
 
 - Fixed oversized or overlapping text in the config panel when global font objects or text sizes are overridden by other addons or client settings.
