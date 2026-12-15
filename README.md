@@ -16,6 +16,12 @@ Take full control of your minimap arrow! Stylish designs, custom vector dial & n
   </tr>
 </table>
 
+## Installation
+1. [Install/Download from CurseForge.](https://www.curseforge.com/wow/addons/custom-minimap-arrow)
+2. Download the addon.
+3. Unzip and copy `CustomMinimapArrow` folder into the World of Warcraft `Interface\AddOns` folder.
+4. Restart World of Warcraft or reload your UI.
+
 ## Features
 - Always-On-Top Arrow Rendering – High-priority overlay layering and frame depth ensure your custom minimap arrow always appears above other minimap elements and addons.
 - Smart Dungeon & Rotate Minimap Support – Automatically adapts to the “Rotate Minimap” setting. In dungeons the arrow stays correctly oriented and scaled; outdoors it falls back to the engine’s native behavior when needed.
@@ -27,11 +33,6 @@ Take full control of your minimap arrow! Stylish designs, custom vector dial & n
 - Facing Display – Movable compass-style frame shows exact facing direction in degrees, its own scale and reset option.
 - World Map Support – Custom `WorldMapArrowFrame` renders above all other UI elements, Questie pins, and OpenMap addon pins. Full OpenMap stitched map support in and out of combat with smooth zoom synchronization. independent world map scale slider. Automatically hides the default Blizzard player arrow. Enabled by default.
 - Configuration Panel – Open /cma. Intuitive layout gives direct control over arrow style, world map toggle & scale, facing text, dial scale, dial/needle visibility, tick length & thickness, needle length & thickness, and live color swatches. Supports both modern and classic color pickers.
-
-## Installation
-1. Download the addon.
-2. Unzip and copy `CustomMinimapArrow` folder into the World of Warcraft `Interface\AddOns` folder.
-3. Restart World of Warcraft or reload your UI.
 
 ## Usage
 - Type `/cma` to open the expanded settings panel.
