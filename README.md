@@ -1,9 +1,7 @@
-# Custom Minimap Arrow Addon for World of Warcraft
-
 <p align="center"><img src="imgs/cma.png" alt="Custom Minimap Arrow logo" width="160"></p>
 
-## Overview
-Take full control of your minimap arrow! Stylish designs, custom vector dial & needle with adjustable ticks, thickness & colors. Always renders on top. Smart dungeon & Rotate Minimap support. World Map support. Works on Retail & all Classic versions & WoW Forever.
+# Custom Minimap Arrow
+Take full control of your minimap arrow! Stylish designs, custom vector dial & needle with adjustable ticks, thickness & colors. Always renders on top. Smart dungeon & Rotate Minimap support. World Map support. Works on World of Warcraft: Retail & all Classic versions & Forever.
 
 <table>
   <tr>
