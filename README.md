@@ -18,6 +18,7 @@ Take full control of your minimap arrow! Stylish designs, custom vector dial & n
 
 ## Installation
 1. [Install/Download from CurseForge.](https://www.curseforge.com/wow/addons/custom-minimap-arrow)
+   Updated downloads will not be published here. Latest version [2.1.5](https://www.curseforge.com/wow/addons/custom-minimap-arrow)
 2. Put the `CustomMinimapArrow` folder in `Interface\AddOns`.
 3. Restart the game or type `/reload`.
 4. Open with `/cma`
