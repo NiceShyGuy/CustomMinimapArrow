@@ -43,26 +43,10 @@ Take full control of your minimap arrow! Stylish designs, custom vector dial & n
 - Fine-tune Dial Tick Length, Dial Thickness, Needle Length, and Needle Thickness.
 - Click the color swatches to pick any color for the dial or needle.
 
-## Community
+## Help
 
-If you need help or have questions about this application, the best way to get support is by joining the Discord.
+[Discord](https://discord.com/invite/aP9CjWE) · [Report an issue](https://github.com/NiceShyGuy/CustomMinimapArrow/issues)
 
-To join the Discord, click on this invite link: [Discord](https://discord.com/invite/aP9CjWE)
+## Support
 
-
-## Donations
-
-If you enjoy using this project and find it helpful, please consider supporting its development. Your support helps to ensure the project's continued development, bug fixes, and improvements.
-
-If you would like to make a financial contribution to support development, you can donate using the following method:
-
-- [Ko-fi](https://ko-fi.com/NiceShyGuy)
-
-Your donation, no matter the size, is greatly appreciated and will help to support future development and maintenance. Thank you for your generosity!
-
-## Other Ways to Support
-
-- Share this project.
-- Report any issues you encounter or suggest new features and improvements by creating a new issue on the GitHub repository.
-- Contribute to the project by submitting pull requests with bug fixes, new features, or improvements to the code or documentation.
-- Star the repository on GitHub to show your appreciation for the project.
+[Ko-fi](https://ko-fi.com/NiceShyGuy)
